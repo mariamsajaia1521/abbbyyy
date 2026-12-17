@@ -1,0 +1,301 @@
+{
+  "entities": {
+    "Profile": {
+      "title": "Profile",
+      "description": "User display profile linked to Firebase Auth UID",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "display_name": { "type": "string", "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "display_name", "createdAt", "updatedAt"]
+    },
+    "PetMedia": {
+      "title": "PetMedia",
+      "description": "Compressed image asset owned by a user for pets or memories",
+      "type": "object",
+      "properties": {
+        "owner_id": { "type": "string" },
+        "folder": { "type": "string", "enum": ["pets", "memories"] },
+        "dataUrl": { "type": "string", "maxLength": 450000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["owner_id", "folder", "dataUrl", "createdAt"]
+    },
+    "Pet": {
+      "title": "Pet",
+      "description": "Pet profile belonging to an authenticated user",
+      "type": "object",
+      "properties": {
+        "owner_id": { "type": "string" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "species": { "type": "string", "enum": ["dog", "cat"] },
+        "gender": { "type": "string", "enum": ["female", "male"] },
+        "breed": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "birth_date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "weight_kg": { "type": "number" },
+        "microchip": { "type": "string", "maxLength": 100 },
+        "photo_path": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "owner_id",
+        "name",
+        "species",
+        "gender",
+        "breed",
+        "birth_date",
+        "weight_kg",
+        "microchip",
+        "photo_path",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Vaccination": {
+      "title": "Vaccination",
+      "description": "Pet vaccination and preventive treatment record",
+      "type": "object",
+      "properties": {
+        "owner_id": { "type": "string" },
+        "pet_id": { "type": "string" },
+        "vaccine_category": { "type": "string", "maxLength": 40 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "manufacturer": { "type": "string", "maxLength": 120 },
+        "batch_number": { "type": "string", "maxLength": 80 },
+        "veterinarian": { "type": "string", "maxLength": 120 },
+        "administered_on": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "due_on": { "type": "string" },
+        "clinic": { "type": "string", "maxLength": 160 },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "owner_id",
+        "pet_id",
+        "name",
+        "administered_on",
+        "due_on",
+        "clinic",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VetContact": {
+      "title": "VetContact",
+      "description": "Trusted veterinarian contact for a pet",
+      "type": "object",
+      "properties": {
+        "owner_id": { "type": "string" },
+        "pet_id": { "type": "string" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "clinic": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "minLength": 7, "maxLength": 32 },
+        "address": { "type": "string", "maxLength": 300 },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "owner_id",
+        "pet_id",
+        "name",
+        "clinic",
+        "phone",
+        "address",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Memory": {
+      "title": "Memory",
+      "description": "Photo memory for a pet",
+      "type": "object",
+      "properties": {
+        "owner_id": { "type": "string" },
+        "pet_id": { "type": "string" },
+        "caption": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "photo_path": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "taken_on": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "owner_id",
+        "pet_id",
+        "caption",
+        "photo_path",
+        "taken_on",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WalkSession": {
+      "title": "WalkSession",
+      "description": "GPS walk route and PawCoins session",
+      "type": "object",
+      "properties": {
+        "owner_id": { "type": "string" },
+        "pet_id": { "type": "string" },
+        "mood": { "type": "string", "enum": ["friendly", "cautious"] },
+        "started_at": { "type": "string", "maxLength": 40 },
+        "ended_at": { "type": "string", "maxLength": 40 },
+        "route": { "type": "array" },
+        "distance_m": { "type": "number" },
+        "paw_coins": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "owner_id",
+        "pet_id",
+        "mood",
+        "started_at",
+        "ended_at",
+        "route",
+        "distance_m",
+        "paw_coins",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PartnerBooth": {
+      "title": "PartnerBooth",
+      "description": "Approved partner clinic or pet shop offer",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 160 },
+        "category": { "type": "string", "enum": ["clinic", "shop"] },
+        "title": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 3000 },
+        "image_url": { "type": "string" },
+        "website": { "type": "string" },
+        "address": { "type": "string", "maxLength": 300 },
+        "offer_label": { "type": "string", "maxLength": 60 },
+        "species": { "type": "array" },
+        "breeds": { "type": "array" },
+        "min_age_months": { "type": "integer" },
+        "max_age_months": { "type": "integer" },
+        "starts_at": { "type": "string" },
+        "expires_at": { "type": "string" },
+        "is_active": { "type": "boolean" },
+        "voucher_limit": { "type": "integer" }
+      },
+      "required": [
+        "name",
+        "category",
+        "title",
+        "description",
+        "address",
+        "offer_label",
+        "species",
+        "breeds",
+        "min_age_months",
+        "starts_at",
+        "is_active"
+      ]
+    },
+    "UserVoucher": {
+      "title": "UserVoucher",
+      "description": "Claimed partner QR voucher for a pet",
+      "type": "object",
+      "properties": {
+        "owner_id": { "type": "string" },
+        "pet_id": { "type": "string" },
+        "booth_id": { "type": "string" },
+        "code": { "type": "string", "minLength": 8, "maxLength": 64 },
+        "status": { "type": "string", "enum": ["active", "redeemed", "cancelled"] },
+        "expires_at": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "owner_id",
+        "pet_id",
+        "booth_id",
+        "code",
+        "status",
+        "expires_at",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PartnerApplication": {
+      "title": "PartnerApplication",
+      "description": "Submitted B2B partner booth application",
+      "type": "object",
+      "properties": {
+        "owner_id": { "type": "string" },
+        "business_name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "contact_name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "email": { "type": "string", "maxLength": 254 },
+        "phone": { "type": "string", "minLength": 7, "maxLength": 32 },
+        "category": { "type": "string", "enum": ["clinic", "shop"] },
+        "message": { "type": "string", "minLength": 10, "maxLength": 3000 },
+        "status": { "type": "string", "enum": ["pending", "approved", "declined"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "owner_id",
+        "business_name",
+        "contact_name",
+        "email",
+        "phone",
+        "category",
+        "message",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/profiles/{userId}": {
+      "schema": { "$ref": "#/entities/Profile" },
+      "description": "Private user display profile"
+    },
+    "/pet_media/{mediaId}": {
+      "schema": { "$ref": "#/entities/PetMedia" },
+      "description": "Owner-scoped compressed pet and memory photos"
+    },
+    "/pets/{petId}": {
+      "schema": { "$ref": "#/entities/Pet" },
+      "description": "Owner-scoped pet profiles"
+    },
+    "/vaccinations/{vaccinationId}": {
+      "schema": { "$ref": "#/entities/Vaccination" },
+      "description": "Owner-scoped vaccination records"
+    },
+    "/vet_contacts/{vetId}": {
+      "schema": { "$ref": "#/entities/VetContact" },
+      "description": "Owner-scoped veterinarian contacts"
+    },
+    "/memories/{memoryId}": {
+      "schema": { "$ref": "#/entities/Memory" },
+      "description": "Owner-scoped pet memories"
+    },
+    "/walk_sessions/{walkId}": {
+      "schema": { "$ref": "#/entities/WalkSession" },
+      "description": "Owner-scoped walk routes and PawCoins"
+    },
+    "/partner_booths/{boothId}": {
+      "schema": { "$ref": "#/entities/PartnerBooth" },
+      "description": "Published partner offers"
+    },
+    "/user_vouchers/{voucherId}": {
+      "schema": { "$ref": "#/entities/UserVoucher" },
+      "description": "Claimed user vouchers"
+    },
+    "/partner_applications/{applicationId}": {
+      "schema": { "$ref": "#/entities/PartnerApplication" },
+      "description": "Partner booth applications"
+    }
+  }
+}

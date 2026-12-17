@@ -1,0 +1,441 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(ownerId) {
+      return isVerified() && ownerId == request.auth.uid;
+    }
+
+    function isNonEmptyString(value, minLen, maxLen) {
+      return value is string && value.size() >= minLen && value.size() <= maxLen;
+    }
+
+    function isOptionalString(value, maxLen) {
+      return value == null || (value is string && value.size() <= maxLen);
+    }
+
+    function isValidDateString(value) {
+      return value is string && value.size() == 10 && value.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function ownsPet(petId) {
+      return isValidId(petId) &&
+        exists(/databases/$(database)/documents/pets/$(petId)) &&
+        get(/databases/$(database)/documents/pets/$(petId)).data.owner_id == request.auth.uid;
+    }
+
+    function ownsMedia(mediaId) {
+      return isValidId(mediaId) &&
+        exists(/databases/$(database)/documents/pet_media/$(mediaId)) &&
+        get(/databases/$(database)/documents/pet_media/$(mediaId)).data.owner_id == request.auth.uid;
+    }
+
+    function isValidProfile(data) {
+      return data.keys().hasAll(['id', 'display_name', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'display_name', 'createdAt', 'updatedAt']) &&
+        data.id == request.auth.uid &&
+        data.display_name is string &&
+        data.display_name.size() <= 100 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMedia(data) {
+      return data.keys().hasAll(['owner_id', 'folder', 'dataUrl', 'createdAt']) &&
+        data.keys().hasOnly(['owner_id', 'folder', 'dataUrl', 'createdAt']) &&
+        data.owner_id == request.auth.uid &&
+        data.folder in ['pets', 'memories'] &&
+        data.dataUrl is string &&
+        data.dataUrl.size() >= 24 &&
+        data.dataUrl.size() <= 450000 &&
+        data.dataUrl.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$') &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidPet(data) {
+      return data.keys().hasAll([
+          'owner_id', 'name', 'species', 'gender', 'breed',
+          'birth_date', 'weight_kg', 'microchip', 'photo_path',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'owner_id', 'name', 'species', 'gender', 'breed',
+          'birth_date', 'weight_kg', 'microchip', 'photo_path',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.owner_id == request.auth.uid &&
+        isNonEmptyString(data.name, 1, 60) &&
+        data.species in ['dog', 'cat'] &&
+        data.gender in ['female', 'male'] &&
+        isNonEmptyString(data.breed, 1, 100) &&
+        isValidDateString(data.birth_date) &&
+        (data.weight_kg is int || data.weight_kg is float) &&
+        data.weight_kg >= 0.05 &&
+        data.weight_kg <= 200 &&
+        isOptionalString(data.microchip, 100) &&
+        isValidId(data.photo_path) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidVaccination(data) {
+      return data.keys().hasAll([
+          'owner_id', 'pet_id', 'name', 'administered_on',
+          'due_on', 'clinic', 'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'owner_id', 'pet_id', 'vaccine_category', 'name',
+          'manufacturer', 'batch_number', 'veterinarian',
+          'administered_on', 'due_on', 'clinic', 'notes',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.owner_id == request.auth.uid &&
+        isValidId(data.pet_id) &&
+        (!('vaccine_category' in data) || (data.vaccine_category is string && data.vaccine_category.size() <= 40)) &&
+        isNonEmptyString(data.name, 1, 160) &&
+        (!('manufacturer' in data) || (data.manufacturer is string && data.manufacturer.size() <= 120)) &&
+        (!('batch_number' in data) || (data.batch_number is string && data.batch_number.size() <= 80)) &&
+        (!('veterinarian' in data) || (data.veterinarian is string && data.veterinarian.size() <= 120)) &&
+        isValidDateString(data.administered_on) &&
+        (data.due_on == null || isValidDateString(data.due_on)) &&
+        data.clinic is string &&
+        data.clinic.size() <= 160 &&
+        data.notes is string &&
+        data.notes.size() <= 2000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidVet(data) {
+      return data.keys().hasAll([
+          'owner_id', 'pet_id', 'name', 'clinic', 'phone',
+          'address', 'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'owner_id', 'pet_id', 'name', 'clinic', 'phone',
+          'address', 'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        data.owner_id == request.auth.uid &&
+        isValidId(data.pet_id) &&
+        isNonEmptyString(data.name, 1, 160) &&
+        data.clinic is string &&
+        data.clinic.size() <= 160 &&
+        isNonEmptyString(data.phone, 7, 32) &&
+        data.address is string &&
+        data.address.size() <= 300 &&
+        data.notes is string &&
+        data.notes.size() <= 2000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMemory(data) {
+      return data.keys().hasAll([
+          'owner_id', 'pet_id', 'caption', 'photo_path',
+          'taken_on', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'owner_id', 'pet_id', 'caption', 'photo_path',
+          'taken_on', 'createdAt', 'updatedAt'
+        ]) &&
+        data.owner_id == request.auth.uid &&
+        isValidId(data.pet_id) &&
+        isNonEmptyString(data.caption, 1, 300) &&
+        isValidId(data.photo_path) &&
+        isValidDateString(data.taken_on) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidWalk(data) {
+      return data.keys().hasAll([
+          'owner_id', 'pet_id', 'mood', 'started_at', 'ended_at',
+          'route', 'distance_m', 'paw_coins', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'owner_id', 'pet_id', 'mood', 'started_at', 'ended_at',
+          'route', 'distance_m', 'paw_coins', 'createdAt', 'updatedAt'
+        ]) &&
+        data.owner_id == request.auth.uid &&
+        isValidId(data.pet_id) &&
+        data.mood in ['friendly', 'cautious'] &&
+        isNonEmptyString(data.started_at, 1, 40) &&
+        isOptionalString(data.ended_at, 40) &&
+        data.route is list &&
+        data.route.size() <= 10000 &&
+        (data.route.size() == 0 || data.route[0] is map) &&
+        (data.distance_m is int || data.distance_m is float) &&
+        data.distance_m >= 0 &&
+        data.distance_m <= 1000000 &&
+        data.paw_coins is int &&
+        data.paw_coins >= 0 &&
+        data.paw_coins <= 100000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidVoucher(data) {
+      return data.keys().hasAll([
+          'owner_id', 'pet_id', 'booth_id', 'code', 'status',
+          'expires_at', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'owner_id', 'pet_id', 'booth_id', 'code', 'status',
+          'expires_at', 'createdAt', 'updatedAt'
+        ]) &&
+        data.owner_id == request.auth.uid &&
+        isValidId(data.pet_id) &&
+        isValidId(data.booth_id) &&
+        isNonEmptyString(data.code, 8, 64) &&
+        data.status in ['active', 'redeemed', 'cancelled'] &&
+        isOptionalString(data.expires_at, 40) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidApplication(data) {
+      return data.keys().hasAll([
+          'owner_id', 'business_name', 'contact_name', 'email',
+          'phone', 'category', 'message', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'owner_id', 'business_name', 'contact_name', 'email',
+          'phone', 'category', 'message', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.owner_id == request.auth.uid &&
+        isNonEmptyString(data.business_name, 1, 160) &&
+        isNonEmptyString(data.contact_name, 1, 160) &&
+        isNonEmptyString(data.email, 3, 254) &&
+        isNonEmptyString(data.phone, 7, 32) &&
+        data.category in ['clinic', 'shop'] &&
+        isNonEmptyString(data.message, 10, 3000) &&
+        data.status == 'pending' &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    match /profiles/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidProfile(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidProfile(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['display_name', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /pet_media/{mediaId} {
+      allow get: if isValidId(mediaId) && isOwner(existing().owner_id);
+      allow list: if isVerified() && existing().owner_id == request.auth.uid;
+      allow create: if isValidId(mediaId) &&
+        isVerified() &&
+        isValidMedia(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(mediaId) && isOwner(existing().owner_id);
+    }
+
+    match /pets/{petId} {
+      allow get: if isValidId(petId) && isOwner(existing().owner_id);
+      allow list: if isVerified() && existing().owner_id == request.auth.uid;
+      allow create: if isValidId(petId) &&
+        isVerified() &&
+        isValidPet(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        ownsMedia(incoming().photo_path);
+      allow update: if isValidId(petId) &&
+        isOwner(existing().owner_id) &&
+        isValidPet(incoming()) &&
+        incoming().owner_id == existing().owner_id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'species', 'gender', 'breed', 'birth_date',
+          'weight_kg', 'microchip', 'photo_path', 'updatedAt'
+        ]) &&
+        (incoming().photo_path == existing().photo_path || ownsMedia(incoming().photo_path));
+      allow delete: if isValidId(petId) && isOwner(existing().owner_id);
+    }
+
+    match /vaccinations/{vaccinationId} {
+      allow get: if isValidId(vaccinationId) && isOwner(existing().owner_id);
+      allow list: if isVerified() && existing().owner_id == request.auth.uid;
+      allow create: if isValidId(vaccinationId) &&
+        isVerified() &&
+        isValidVaccination(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        ownsPet(incoming().pet_id);
+      allow update: if isValidId(vaccinationId) &&
+        isOwner(existing().owner_id) &&
+        isValidVaccination(incoming()) &&
+        incoming().owner_id == existing().owner_id &&
+        incoming().pet_id == existing().pet_id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'vaccine_category', 'name', 'manufacturer', 'batch_number',
+          'veterinarian', 'administered_on', 'due_on', 'clinic', 'notes', 'updatedAt'
+        ]);
+      allow delete: if isValidId(vaccinationId) && isOwner(existing().owner_id);
+    }
+
+    match /vet_contacts/{vetId} {
+      allow get: if isValidId(vetId) && isOwner(existing().owner_id);
+      allow list: if isVerified() && existing().owner_id == request.auth.uid;
+      allow create: if isValidId(vetId) &&
+        isVerified() &&
+        isValidVet(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        ownsPet(incoming().pet_id);
+      allow update: if isValidId(vetId) &&
+        isOwner(existing().owner_id) &&
+        isValidVet(incoming()) &&
+        incoming().owner_id == existing().owner_id &&
+        incoming().pet_id == existing().pet_id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'clinic', 'phone', 'address', 'notes', 'updatedAt'
+        ]);
+      allow delete: if isValidId(vetId) && isOwner(existing().owner_id);
+    }
+
+    match /memories/{memoryId} {
+      allow get: if isValidId(memoryId) && isOwner(existing().owner_id);
+      allow list: if isVerified() && existing().owner_id == request.auth.uid;
+      allow create: if isValidId(memoryId) &&
+        isVerified() &&
+        isValidMemory(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        ownsPet(incoming().pet_id) &&
+        ownsMedia(incoming().photo_path);
+      allow update: if isValidId(memoryId) &&
+        isOwner(existing().owner_id) &&
+        isValidMemory(incoming()) &&
+        incoming().owner_id == existing().owner_id &&
+        incoming().pet_id == existing().pet_id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'caption', 'photo_path', 'taken_on', 'updatedAt'
+        ]) &&
+        (incoming().photo_path == existing().photo_path || ownsMedia(incoming().photo_path));
+      allow delete: if isValidId(memoryId) && isOwner(existing().owner_id);
+    }
+
+    match /walk_sessions/{walkId} {
+      allow get: if isValidId(walkId) && isOwner(existing().owner_id);
+      allow list: if isVerified() && existing().owner_id == request.auth.uid;
+      allow create: if isValidId(walkId) &&
+        isVerified() &&
+        isValidWalk(incoming()) &&
+        incoming().ended_at == null &&
+        incoming().route.size() == 0 &&
+        incoming().distance_m == 0 &&
+        incoming().paw_coins == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        ownsPet(incoming().pet_id);
+      allow update: if isValidId(walkId) &&
+        isOwner(existing().owner_id) &&
+        existing().ended_at == null &&
+        isValidWalk(incoming()) &&
+        incoming().owner_id == existing().owner_id &&
+        incoming().pet_id == existing().pet_id &&
+        incoming().mood == existing().mood &&
+        incoming().started_at == existing().started_at &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().route.size() >= existing().route.size() &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'route', 'distance_m', 'paw_coins', 'ended_at', 'updatedAt'
+        ]);
+      allow delete: if isValidId(walkId) && isOwner(existing().owner_id);
+    }
+
+    match /partner_booths/{boothId} {
+      allow get: if isValidId(boothId) && isVerified() && existing().is_active == true;
+      allow list: if isVerified() && existing().is_active == true;
+      allow create, update, delete: if false;
+    }
+
+    match /user_vouchers/{voucherId} {
+      allow get: if isValidId(voucherId) && isOwner(existing().owner_id);
+      allow list: if isVerified() && existing().owner_id == request.auth.uid;
+      allow create: if isValidId(voucherId) &&
+        isVerified() &&
+        isValidVoucher(incoming()) &&
+        incoming().status == 'active' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        ownsPet(incoming().pet_id) &&
+        exists(/databases/$(database)/documents/partner_booths/$(incoming().booth_id)) &&
+        get(/databases/$(database)/documents/partner_booths/$(incoming().booth_id)).data.is_active == true;
+      allow update: if isValidId(voucherId) &&
+        isOwner(existing().owner_id) &&
+        existing().status == 'active' &&
+        isValidVoucher(incoming()) &&
+        incoming().status == 'cancelled' &&
+        incoming().owner_id == existing().owner_id &&
+        incoming().pet_id == existing().pet_id &&
+        incoming().booth_id == existing().booth_id &&
+        incoming().code == existing().code &&
+        incoming().expires_at == existing().expires_at &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /partner_applications/{applicationId} {
+      allow get: if isValidId(applicationId) && isOwner(existing().owner_id);
+      allow list: if isVerified() && existing().owner_id == request.auth.uid;
+      allow create: if isValidId(applicationId) &&
+        isVerified() &&
+        isValidApplication(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "css.customData": ["./.vscode/tailwind.css-data.json"],
+  "files.exclude": {
+    "**/node_modules": true,
+    "**/dist": true,
+    "**/.DS_Store": true
+  },
+  "search.exclude": {
+    "**/node_modules": true,
+    "**/dist": true,
+    "**/data": true
+  }
+}
